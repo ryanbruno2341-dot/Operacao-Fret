@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Gerencial — Operação Fretamento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Calibri', 'system-ui', '-apple-system', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              50: '#F9EDEC',
+              100: '#F3E0DE',
+              200: '#E8918C',
+              500: '#D02D26',
+              600: '#B0231D',
+              700: '#8F1E19',
+              800: '#721915',
+              900: '#4F100D'
+            },
+            warm: {
+              50: '#FAF7F6',
+              100: '#F3EEED',
+              200: '#E7DEDC',
+              300: '#D3C7C5',
+              400: '#A39593',
+              500: '#6B5B5A',
+              700: '#463938',
+              900: '#1C1514'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', Calibri, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #FAF7F6;
+      color: #1C1514;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible,
+    th[data-sort]:focus-visible {
+      outline: 2px solid #D02D26;
+      outline-offset: 2px;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #F3EEED; }
+    ::-webkit-scrollbar-thumb { background: #D3C7C5; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #A39593; }
+  </style>
+</head>
+<body class="min-h-screen antialiased bg-warm-50 text-warm-900">
+  <!-- Header -->
+  <header class="bg-white border-t-4 border-t-brand-800 border-b border-warm-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-800 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="bus" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-warm-900 leading-tight">Operação Fretamento — Dashboard Gerencial</h1>
+          <p id="headerSubtitle" class="text-xs text-warm-500">Conecte sua planilha do Google Sheets para carregar os dados em tempo real</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="dataSourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-warm-100 text-warm-700 rounded-lg border border-warm-200">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          Aguardando Sheets
+        </span>
+        <button id="btnOpenSheetsModal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-warm-900 bg-white hover:bg-warm-100 border border-warm-300 rounded-lg transition-colors">
+          <i data-lucide="sheet" class="w-3.5 h-3.5 text-warm-700"></i>
+          Google Sheets
+        </button>
+        <button id="btnRefreshSheets" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-warm-900 bg-white hover:bg-warm-100 border border-warm-300 rounded-lg transition-colors">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-warm-700"></i>
+          Atualizar
+        </button>
+        <button id="btnResetFilters" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-warm-700 bg-warm-100 hover:bg-warm-200 rounded-lg transition-colors">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          Limpar filtros
+        </button>
+        <button id="btnExportCsv" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-brand-800 hover:bg-brand-900 rounded-lg shadow-sm transition-colors">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          Exportar CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Onboarding / Empty State Banner (shown until data is loaded) -->
+    <section id="onboardingBanner" class="bg-white rounded-2xl border border-brand-200 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-brand-50 text-brand-800 flex items-center justify-center shrink-0">
+          <i data-lucide="cloud-download" class="w-5 h-5"></i>
+        </div>
+        <div class="space-y-1">
+          <h2 class="text-base font-bold text-warm-900">Conecte a planilha Operação Fretamento no Google Sheets</h2>
+          <p class="text-xs text-warm-500 max-w-2xl leading-relaxed">
+            Este painel não armazena dados localmente — ele lê diretamente as abas <strong>OPERAÇÃO FRETAMENTO</strong> e <strong>Planilha4</strong> da sua planilha no Google Sheets. Clique em <strong>Conectar Google Sheets</strong> para informar o link (ou importe um CSV).
+          </p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button id="btnBannerConnect" type="button" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-brand-800 hover:bg-brand-900 rounded-lg shadow-sm transition-colors">
+          <i data-lucide="sheet" class="w-4 h-4"></i>
+          Conectar Google Sheets
+        </button>
+      </div>
+    </section>
+
+    <!-- Filter Panel -->
+    <section class="bg-white rounded-2xl border border-warm-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Dynamic Period Pills -->
+        <div class="flex flex-wrap items-center gap-1.5" id="monthPills">
+          <span class="text-xs font-semibold uppercase tracking-wider text-warm-500 mr-1">Período:</span>
+          <button type="button" data-range="all" class="period-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-800 text-white transition-colors">Todo o Período</button>
+        </div>
+
+        <!-- Editable Parameter: Max valid KM (Yellow Input Cell) -->
+        <div class="flex items-center gap-3 bg-[#FFF8D6] border border-[#E5D283] rounded-xl px-3.5 py-2">
+          <div class="flex items-center gap-1.5 text-warm-900">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 shrink-0 text-brand-800"></i>
+            <label for="kmMaxInput" class="text-xs font-semibold whitespace-nowrap">KM máx. válido:</label>
+          </div>
+          <input id="kmMaxInput" type="number" min="10" max="2000" step="10" value="300" aria-label="KM máximo válido por viagem" class="w-20 px-2 py-1 text-xs font-bold text-center text-warm-900 bg-white border border-[#D4BD6A] rounded-lg tabular-nums focus:outline-none" />
+        </div>
+      </div>
+
+      <!-- Detailed Filters Grid (7 cols lg, 4 cols md, 2 cols sm) -->
+      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 pt-3 border-t border-warm-200">
+        <div>
+          <label for="dateStart" class="block text-xs font-semibold text-warm-500 mb-1">Data Inicial</label>
+          <input id="dateStart" type="date" class="w-full px-2.5 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 focus:outline-none" />
+        </div>
+        <div>
+          <label for="dateEnd" class="block text-xs font-semibold text-warm-500 mb-1">Data Final</label>
+          <input id="dateEnd" type="date" class="w-full px-2.5 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 focus:outline-none" />
+        </div>
+        <div>
+          <label for="filterTurno" class="block text-xs font-semibold text-warm-500 mb-1">Turno</label>
+          <select id="filterTurno" class="w-full px-2.5 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 focus:outline-none">
+            <option value="">Todos os turnos</option>
+          </select>
+        </div>
+        <div>
+          <label for="filterTipoViagem" class="block text-xs font-semibold text-warm-500 mb-1">Sentido</label>
+          <select id="filterTipoViagem" class="w-full px-2.5 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 focus:outline-none">
+            <option value="">Ida e Volta</option>
+          </select>
+        </div>
+        <div>
+          <label for="filterTipoVeiculo" class="block text-xs font-semibold text-warm-500 mb-1">Tipo Veículo</label>
+          <select id="filterTipoVeiculo" class="w-full px-2.5 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 focus:outline-none">
+            <option value="">Todos os tipos</option>
+          </select>
+        </div>
+        <div>
+          <label for="filterRota" class="block text-xs font-semibold text-warm-500 mb-1">Rota</label>
+          <select id="filterRota" class="w-full px-2.5 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 focus:outline-none">
+            <option value="">Todas as rotas</option>
+          </select>
+        </div>
+        <div class="col-span-2 md:col-span-1">
+          <label for="filterVeiculo" class="block text-xs font-semibold text-warm-500 mb-1">Veículo</label>
+          <select id="filterVeiculo" class="w-full px-2.5 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 focus:outline-none">
+            <option value="">Todos os veículos</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Active Filter Chips Row -->
+      <div id="activeFilterSummary" class="flex flex-wrap items-center gap-2 text-xs text-warm-500 pt-1">
+        <span>Nenhum dado carregado ainda.</span>
+      </div>
+    </section>
+
+    <!-- KPI Cards (6 cards) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+      <div class="bg-white rounded-2xl border border-warm-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-warm-500">Viagens</span>
+          <span class="w-8 h-8 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center shrink-0">
+            <i data-lucide="route" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpiViagens" class="text-2xl font-bold text-warm-900 tabular-nums">—</div>
+        <div id="kpiViagensSub" class="text-xs text-warm-500 mt-1">IDA: — | VOLTA: —</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-warm-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-warm-500">Passageiros</span>
+          <span class="w-8 h-8 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center shrink-0">
+            <i data-lucide="users" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpiPassageiros" class="text-2xl font-bold text-warm-900 tabular-nums">—</div>
+        <div id="kpiPassageirosSub" class="text-xs text-warm-500 mt-1">IDA: — | VOLTA: —</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-warm-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-warm-500">KM Percorridos</span>
+          <span class="w-8 h-8 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center shrink-0">
+            <i data-lucide="map-pin" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpiKm" class="text-2xl font-bold text-warm-900 tabular-nums">—</div>
+        <div id="kpiKmSub" class="text-xs text-warm-500 mt-1">Faixa válida (&le; 300 km)</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-warm-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-warm-500">Ocupação Média</span>
+          <span class="w-8 h-8 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center shrink-0">
+            <i data-lucide="gauge" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpiOcupacao" class="text-2xl font-bold text-warm-900 tabular-nums">—</div>
+        <div class="w-full bg-warm-100 h-2 rounded-full mt-2 overflow-hidden">
+          <div id="kpiOcupBar" class="h-full bg-brand-800 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-warm-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-warm-500">Pontualidade</span>
+          <span class="w-8 h-8 rounded-lg bg-brand-50 text-brand-800 flex items-center justify-center shrink-0">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpiPontualidade" class="text-2xl font-bold text-warm-900 tabular-nums">—</div>
+        <div id="kpiPontualidadeSub" class="text-xs text-warm-500 mt-1">— pontuais em — IDAs</div>
+      </div>
+
+      <div class="bg-brand-50 rounded-2xl border border-brand-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-brand-800">Quebras / Eventos</span>
+          <span class="w-8 h-8 rounded-lg bg-brand-100 text-brand-800 flex items-center justify-center shrink-0">
+            <i data-lucide="wrench" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div id="kpiQuebras" class="text-3xl font-bold text-brand-500 tabular-nums leading-tight">—</div>
+        <div id="kpiQuebrasSub" class="text-xs font-medium text-warm-700 mt-1">Eventos no período</div>
+      </div>
+    </section>
+
+    <!-- Charts Row 1: Monthly Evolution & Shift Comparison -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-white rounded-2xl border border-warm-200 p-5 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-warm-900">Evolução Mensal — Viagens e Passageiros</h2>
+          <p class="text-xs text-warm-500">Volume mensal de viagens realizadas e total de passageiros transportados</p>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartMonthly" role="img" aria-label="Gráfico mensal de viagens realizadas e passageiros transportados"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-warm-200 p-5 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-warm-900">Comparativo por Turno (Manhã × Noite)</h2>
+          <p class="text-xs text-warm-500">Ocupação média (%) e % de atrasos nas viagens de IDA</p>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartTurno" role="img" aria-label="Gráfico comparando ocupação média e atrasos entre os turnos manhã e noite"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Row 2: Top Routes by Occupancy & Fleet Type + Punctuality -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-warm-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-warm-900">Top 12 Rotas por Ocupação Média</h2>
+            <p class="text-xs text-warm-500">Clique em uma barra para filtrar a rota</p>
+          </div>
+          <div class="inline-flex rounded-lg bg-warm-100 p-0.5 text-xs">
+            <button type="button" id="routeSortTop" class="px-2.5 py-1 rounded-md font-semibold bg-brand-800 text-white shadow-sm transition-colors">Maior %</button>
+            <button type="button" id="routeSortPax" class="px-2.5 py-1 rounded-md font-medium text-warm-700 hover:text-brand-800 transition-colors">Passageiros</button>
+          </div>
+        </div>
+        <div class="relative h-80">
+          <canvas id="chartRoutes" role="img" aria-label="Gráfico horizontal com as 12 rotas de maior ocupação ou volume de passageiros"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-warm-200 p-5 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-warm-900">Utilização da Frota por Tipo de Veículo</h2>
+          <p class="text-xs text-warm-500">KM percorridos e ocupação média por categoria</p>
+        </div>
+        <div class="relative h-80">
+          <canvas id="chartFleetType" role="img" aria-label="Gráfico comparando quilometragem e ocupação média por tipo de veículo"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Row 3: Punctuality Breakdown & Daily KM -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-warm-200 p-5 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-warm-900">Pontualidade nas Viagens de IDA</h2>
+          <p class="text-xs text-warm-500">Distribuição entre pontual, adiantada, atrasada e verificação</p>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartPunctuality" role="img" aria-label="Gráfico de distribuição de pontualidade das viagens de ida"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-warm-200 p-5 shadow-sm">
+        <div class="mb-4">
+          <h2 class="text-base font-bold text-warm-900">Evolução Diária de Passageiros</h2>
+          <p class="text-xs text-warm-500">Total de passageiros transportados por dia no período filtrado</p>
+        </div>
+        <div class="relative h-72">
+          <canvas id="chartDailyPax" role="img" aria-label="Gráfico diário de passageiros transportados"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detailed Tables Section -->
+    <section class="bg-white rounded-2xl border border-warm-200 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-warm-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1 bg-warm-100 p-1 rounded-xl" id="tableTabs">
+          <button type="button" data-tab="routes" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-800 text-white shadow-sm transition-colors">Por Rota</button>
+          <button type="button" data-tab="vehicles" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-warm-700 hover:text-brand-800 transition-colors">Por Veículo</button>
+          <button type="button" data-tab="trips" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-warm-700 hover:text-brand-800 transition-colors">Viagens</button>
+          <button type="button" data-tab="events" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-warm-700 hover:text-brand-800 transition-colors">Quebras / Eventos</button>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="relative flex-1 sm:w-64">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-warm-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="tableSearch" type="text" placeholder="Buscar na tabela..." aria-label="Buscar na tabela" class="w-full pl-8 pr-3 py-1.5 text-xs bg-warm-50 border border-warm-300 rounded-lg text-warm-900 placeholder:text-warm-500 focus:outline-none" />
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-warm-700 cursor-pointer select-none whitespace-nowrap">
+            <input id="onlyDelayedCheck" type="checkbox" class="rounded border-warm-300 accent-[#721915]" />
+            Só atrasadas
+          </label>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead id="tableHead" class="bg-warm-100 border-b border-warm-200 text-xs font-semibold uppercase tracking-wider text-warm-700"></thead>
+          <tbody id="tableBody" class="divide-y divide-warm-200 text-xs text-warm-900"></tbody>
+        </table>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 bg-warm-100 border-t border-warm-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-warm-500">
+        <div id="tablePaginationInfo">—</div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btnPrevPage" class="px-2.5 py-1 rounded-md border border-warm-300 bg-white text-warm-900 hover:bg-brand-50 hover:border-brand-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Anterior</button>
+          <span id="pageIndicator" class="px-2 font-semibold text-warm-900 tabular-nums">1 / 1</span>
+          <button type="button" id="btnNextPage" class="px-2.5 py-1 rounded-md border border-warm-300 bg-white text-warm-900 hover:bg-brand-50 hover:border-brand-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">Próxima</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Google Sheets Connection Modal -->
+    <div id="sheetsModal" class="hidden fixed inset-0 z-50 bg-warm-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl border border-warm-200 shadow-xl max-w-lg w-full p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-warm-900">Conectar ao Google Sheets</h3>
+            <p class="text-xs text-warm-500 mt-0.5">Puxe os dados diretamente da sua planilha no Google Sheets.</p>
+          </div>
+          <button id="btnCloseSheetsModal" type="button" aria-label="Fechar janela" class="p-1 text-warm-500 hover:text-brand-800 rounded-lg">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="bg-warm-50 border border-warm-200 rounded-xl p-3 text-xs text-warm-700 space-y-1.5">
+          <p class="font-semibold text-warm-900">Como preparar a planilha:</p>
+          <ol class="list-decimal list-inside space-y-1">
+            <li>Se estiver em <code>.xlsx</code>, abra no Google Sheets e clique em <strong>Arquivo &gt; Salvar como Planilhas Google</strong>.</li>
+            <li>Em <strong>Compartilhar</strong>, deixe como <strong>Qualquer pessoa com o link (Leitor)</strong>.</li>
+            <li>Cole o link da planilha abaixo — o painel puxa automaticamente as abas <strong>OPERAÇÃO FRETAMENTO</strong> e <strong>Planilha4</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="sheetsUrlInput" class="block text-xs font-semibold text-warm-700">URL da planilha no Google Sheets</label>
+          <input id="sheetsUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit" class="w-full px-3 py-2 text-xs bg-white border border-warm-300 rounded-lg text-warm-900 focus:outline-none" />
+        </div>
+
+        <div class="pt-1 border-t border-warm-200">
+          <label for="localCsvInput" class="block text-xs font-semibold text-warm-700 mb-1">Ou importar um arquivo CSV exportado (opcional)</label>
+          <input id="localCsvInput" type="file" accept=".csv,text/csv" class="block w-full text-xs text-warm-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-warm-300 file:text-xs file:font-medium file:bg-warm-100 file:text-warm-900 hover:file:bg-warm-200" />
+        </div>
+
+        <div id="sheetsErrorBox" class="hidden bg-[#FFC7CE] border border-[#E8918C] text-[#9C0006] text-xs rounded-lg p-2.5"></div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-warm-200">
+          <button id="btnCancelSheets" type="button" class="px-3 py-1.5 text-xs font-medium text-warm-700 bg-warm-100 hover:bg-warm-200 rounded-lg transition-colors">Cancelar</button>
+          <button id="btnLoadSheets" type="button" class="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-brand-800 hover:bg-brand-900 rounded-lg shadow-sm transition-colors">
+            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+            Carregar dados
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    if (window.Chart) {
+      Chart.defaults.font.family = "'Inter', Calibri, system-ui, -apple-system, sans-serif";
+      Chart.defaults.color = '#6B5B5A';
+      Chart.defaults.borderColor = '#E7DEDC';
+      Chart.defaults.plugins.tooltip.backgroundColor = '#1C1514';
+      Chart.defaults.plugins.tooltip.titleColor = '#FFFFFF';
+      Chart.defaults.plugins.tooltip.bodyColor = '#FAF7F6';
+      Chart.defaults.plugins.tooltip.cornerRadius = 8;
+      Chart.defaults.plugins.tooltip.padding = 10;
+      Chart.defaults.plugins.legend.labels.usePointStyle = true;
+      Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
+    }
+
+    // Cole aqui o link da sua planilha nativa no Google Sheets para abrir conectado automaticamente
+    const DEFAULT_SHEETS_URL = '';
+    const STORAGE_KEY_URL = 'operacao_fretamento_sheets_url_v1';
+
+    let ALL_TRIPS = [];
+    let ALL_EVENTS = [];
+    let ACTIVE_META = { turnos: [], tiposViagem: [], tiposVeiculo: [], rotas: [], veiculos: [], months: [] };
+
+    const state = {
+      dateStart: '',
+      dateEnd: '',
+      kmMax: 300,
+      turno: '',
+      tipoViagem: '',
+      tipoVeiculo: '',
+      rota: '',
+      veiculo: '',
+      routeSort: 'occ',
+      activeTab: 'routes',
+      search: '',
+      onlyDelayed: false,
+      page: 1,
+      pageSize: 25,
+      sortKey: 'ocupMedia',
+      sortDir: 'desc'
+    };
+
+    const charts = {};
+
+    function fmtNum(n, dec = 0) {
+      if (n === null || n === undefined || Number.isNaN(n)) return '—';
+      return n.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function fmtDateBR(iso) {
+      if (!iso) return '—';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function parseCSVText(text) {
+      const rows = [];
+      let row = [];
+      let cur = '';
+      let inQuotes = false;
+      const clean = text.replace(/^\uFEFF/, '');
+      for (let i = 0; i < clean.length; i++) {
+        const ch = clean[i];
+        const next = clean[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cur += '"'; i++; }
+          else if (ch === '"') { inQuotes = false; }
+          else { cur += ch; }
+        } else {
+          if (ch === '"') { inQuotes = true; }
+          else if (ch === ',') { row.push(cur); cur = ''; }
+          else if (ch === '\r' && next === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; }
+          else if (ch === '\n' || ch === '\r') { row.push(cur); rows.push(row); row = []; cur = ''; }
+          else { cur += ch; }
+        }
+      }
+      if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+
+    function parseSheetDate(val) {
+      const s = String(val || '').trim();
+      if (!s) return '';
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      if (/^\d{5}$/.test(s)) {
+        const d = new Date(Date.UTC(1899, 11, 30) + Number(s) * 86400000);
+        return d.toISOString().slice(0, 10);
+      }
+      const br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (br) {
+        return `${br[3]}-${String(Number(br[2])).padStart(2, '0')}-${String(Number(br[1])).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    function parseNum(val) {
+      const s = String(val || '').trim();
+      if (!s || s === '#NAME?' || s === '-' || s === '—' || s.toUpperCase() === 'X') return null;
+      const isPct = s.endsWith('%');
+      const cleaned = s.replace('%', '').trim();
+      const norm = cleaned.includes(',') && !cleaned.includes('.')
+        ? cleaned.replace(',', '.')
+        : cleaned.replace(/\.(?=\d{3})/g, '').replace(',', '.');
+      const n = Number(norm);
+      if (!Number.isFinite(n)) return null;
+      return isPct ? n / 100 : n;
+    }
+
+    function extractSpreadsheetId(url) {
+      const m = String(url || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      return m ? m[1] : null;
+    }
+
+    function buildGvizUrl(sheetId, sheetName) {
+      return `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`;
+    }
+
+    function parseTripsMatrix(matrix) {
+      if (matrix.length < 2) throw new Error('A aba OPERAÇÃO FRETAMENTO retornou vazia.');
+      const header = matrix[0].map(h => String(h || '').trim().toUpperCase());
+      const idx = name => header.findIndex(h => h === name || h.includes(name));
+      const iData = idx('DATA');
+      const iRota = idx('ROTA');
+      const iMot = idx('MOTORISTA');
+      const iVeic = idx('VEÍCULO') >= 0 ? idx('VEÍCULO') : idx('VEICULO');
+      const iTipoV = idx('TIPO DO VEÍCULO') >= 0 ? idx('TIPO DO VEÍCULO') : idx('TIPO_FROTA');
+      const iSaida = idx('SAÍDA');
+      const iVolta = idx('VOLTA');
+      const iKm = header.indexOf('KM') >= 0 ? header.indexOf('KM') : idx('KM_N');
+      const iPasIda = idx('PAS. IDA') >= 0 ? idx('PAS. IDA') : idx('PAS_IDA_N');
+      const iPasVolta = idx('PAS. VOLTA') >= 0 ? idx('PAS. VOLTA') : idx('PAS_VOLTA_N');
+      const iOcup = idx('TAXA DE OCUPAÇÃO') >= 0 ? idx('TAXA DE OCUPAÇÃO') : idx('OCUP_N');
+      const iTipoViagem = idx('TIPO VIAGEM');
+      const iTurno = idx('TURNO');
+      const iPont = idx('PONTUALIDADE');
+      const iQuebra = idx('QUEBRA');
+
+      if (iData < 0 || iRota < 0) {
+        throw new Error('Colunas obrigatórias (DATA, ROTA) não encontradas na aba OPERAÇÃO FRETAMENTO.');
+      }
+
+      const trips = [];
+      for (let i = 1; i < matrix.length; i++) {
+        const r = matrix[i];
+        const date = parseSheetDate(r[iData]);
+        if (!date) continue;
+        const pasIda = iPasIda >= 0 ? (parseNum(r[iPasIda]) || 0) : 0;
+        const pasVolta = iPasVolta >= 0 ? (parseNum(r[iPasVolta]) || 0) : 0;
+        const ocupRaw = iOcup >= 0 ? parseNum(r[iOcup]) : null;
+        const ocup = ocupRaw !== null && ocupRaw >= 0 && ocupRaw <= 2 ? ocupRaw : null;
+
+        trips.push({
+          id: i - 1,
+          date,
+          rota: (r[iRota] || '').trim() || '—',
+          motorista: iMot >= 0 ? ((r[iMot] || '').trim() || 'Não informado') : 'Não informado',
+          veiculo: iVeic >= 0 ? ((r[iVeic] || '').trim() || 'Sem cadastro') : 'Sem cadastro',
+          tipoVeiculo: iTipoV >= 0 ? ((r[iTipoV] || '').trim() || 'SEM CADASTRO') : 'SEM CADASTRO',
+          saida: iSaida >= 0 ? ((r[iSaida] || '').trim() || '—') : '—',
+          volta: iVolta >= 0 ? ((r[iVolta] || '').trim() || '—') : '—',
+          km: iKm >= 0 ? parseNum(r[iKm]) : null,
+          pasIda,
+          pasVolta,
+          passageiros: pasIda + pasVolta,
+          ocupacao: ocup,
+          tipoViagem: iTipoViagem >= 0 ? ((r[iTipoViagem] || '').trim().toUpperCase() || '—') : '—',
+          turno: iTurno >= 0 ? ((r[iTurno] || '').trim().toUpperCase() || 'SEM TURNO') : 'SEM TURNO',
+          pontualidade: iPont >= 0 ? ((r[iPont] || '').trim().toUpperCase() || '—') : '—',
+          quebra: iQuebra >= 0 ? ((r[iQuebra] || '').trim() || '') : ''
+        });
+      }
+      return trips;
+    }
+
+    function parseEventsMatrix(matrix) {
+      if (!matrix || matrix.length < 2) return [];
+      const headerIdx = matrix.findIndex(r => r.some(c => String(c || '').trim().toUpperCase() === 'DATA'));
+      if (headerIdx < 0) return [];
+      const header = matrix[headerIdx].map(h => String(h || '').trim().toUpperCase());
+      const idx = name => header.findIndex(h => h.includes(name));
+      const iData = idx('DATA');
+      const iCarro = idx('CARRO');
+      const iMot = idx('MOT');
+      const iLinha = idx('LINHA');
+      const iMotivo = idx('MOTIVO');
+      const iSocorro = idx('SOCORRO');
+
+      const events = [];
+      for (let i = headerIdx + 1; i < matrix.length; i++) {
+        const r = matrix[i];
+        const date = iData >= 0 ? parseSheetDate(r[iData]) : '';
+        if (!date) continue;
+        events.push({
+          date,
+          carro: iCarro >= 0 ? ((r[iCarro] || '').trim() || '—') : '—',
+          motorista: iMot >= 0 ? ((r[iMot] || '').trim() || '—') : '—',
+          linha: iLinha >= 0 ? ((r[iLinha] || '').trim() || '—') : '—',
+          motivo: iMotivo >= 0 ? ((r[iMotivo] || '').trim() || '—') : '—',
+          socorro: iSocorro >= 0 ? ((r[iSocorro] || '').trim() || '—') : '—'
+        });
+      }
+      return events;
+    }
+
+    function populateSelect(el, items, defaultLabel) {
+      el.innerHTML = `<option value="">${defaultLabel}</option>`;
+      items.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = item;
+        el.appendChild(opt);
+      });
+    }
+
+    function buildMonthPills(months) {
+      const ptMonths = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const container = document.getElementById('monthPills');
+      container.innerHTML = `<span class="text-xs font-semibold uppercase tracking-wider text-warm-500 mr-1">Período:</span>
+        <button type="button" data-range="all" class="period-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-800 text-white transition-colors">Todo o Período</button>` +
+        months.map(m => {
+          const [y, mm] = m.split('-');
+          const label = `${ptMonths[Number(mm) - 1]}/${y}`;
+          return `<button type="button" data-range="${m}" class="period-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-warm-100 text-warm-700 hover:bg-brand-50 hover:text-brand-800 transition-colors">${label}</button>`;
+        }).join('');
+    }
+
+    function applyDataset(trips, events, sourceLabel) {
+      ALL_TRIPS = trips;
+      ALL_EVENTS = events || [];
+
+      const turnos = Array.from(new Set(trips.map(t => t.turno).filter(Boolean))).sort();
+      const tiposViagem = Array.from(new Set(trips.map(t => t.tipoViagem).filter(v => v && v !== '—'))).sort();
+      const tiposVeiculo = Array.from(new Set(trips.map(t => t.tipoVeiculo).filter(Boolean))).sort();
+      const rotas = Array.from(new Set(trips.map(t => t.rota).filter(v => v && v !== '—'))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const veiculos = Array.from(new Set(trips.map(t => t.veiculo).filter(v => v && v !== 'Sem cadastro'))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const months = Array.from(new Set(trips.map(t => t.date.slice(0, 7)).filter(Boolean))).sort();
+
+      ACTIVE_META = { turnos, tiposViagem, tiposVeiculo, rotas, veiculos, months };
+      buildMonthPills(months);
+
+      populateSelect(document.getElementById('filterTurno'), turnos, 'Todos os turnos');
+      populateSelect(document.getElementById('filterTipoViagem'), tiposViagem, 'Ida e Volta');
+      populateSelect(document.getElementById('filterTipoVeiculo'), tiposVeiculo, 'Todos os tipos');
+      populateSelect(document.getElementById('filterRota'), rotas, 'Todas as rotas');
+      populateSelect(document.getElementById('filterVeiculo'), veiculos, 'Todos os veículos');
+
+      const dates = trips.map(t => t.date).filter(Boolean).sort();
+      if (dates.length) {
+        const minD = dates[0], maxD = dates[dates.length - 1];
+        document.getElementById('dateStart').min = minD;
+        document.getElementById('dateStart').max = maxD;
+        document.getElementById('dateEnd').min = minD;
+        document.getElementById('dateEnd').max = maxD;
+        state.dateStart = minD;
+        state.dateEnd = maxD;
+        document.getElementById('dateStart').value = minD;
+        document.getElementById('dateEnd').value = maxD;
+        document.getElementById('headerSubtitle').textContent = `${fmtDateBR(minD)} a ${fmtDateBR(maxD)} · ${fmtNum(trips.length)} viagens`;
+      }
+
+      document.getElementById('onboardingBanner').classList.add('hidden');
+      document.getElementById('dataSourceBadge').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#006100]"></span> ${sourceLabel}`;
+      document.getElementById('btnRefreshSheets').classList.toggle('hidden', sourceLabel.startsWith('CSV'));
+
+      state.page = 1;
+      updateAll();
+    }
+
+    async function loadFromGoogleSheets(rawUrl) {
+      const sheetId = extractSpreadsheetId(rawUrl);
+      if (!sheetId) throw new Error('Link inválido. Cole a URL completa da planilha do Google Sheets.');
+
+      const mainUrl = buildGvizUrl(sheetId, 'OPERAÇÃO FRETAMENTO');
+      const res = await fetch(mainUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`Falha ao acessar a planilha (HTTP ${res.status}). Verifique se está publicada ou compartilhada como pública.`);
+      const text = await res.text();
+      if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
+        throw new Error('O link retornou HTML em vez de CSV. Verifique se a planilha é nativa do Google Sheets e está compartilhada como "Qualquer pessoa com o link".');
+      }
+      const trips = parseTripsMatrix(parseCSVText(text));
+      if (!trips.length) throw new Error('Nenhuma viagem válida encontrada na aba OPERAÇÃO FRETAMENTO.');
+
+      let events = [];
+      try {
+        const evRes = await fetch(buildGvizUrl(sheetId, 'Planilha4'), { cache: 'no-store' });
+        if (evRes.ok) {
+          const evText = await evRes.text();
+          if (!evText.trim().startsWith('<')) events = parseEventsMatrix(parseCSVText(evText));
+        }
+      } catch (_) {}
+
+      try { localStorage.setItem(STORAGE_KEY_URL, rawUrl.trim()); } catch (_) {}
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      applyDataset(trips, events, `Google Sheets (${fmtNum(trips.length)} · ${hhmm})`);
+    }
+
+    function getFilteredTrips() {
+      return ALL_TRIPS.filter(t => {
+        if (state.dateStart && t.date < state.dateStart) return false;
+        if (state.dateEnd && t.date > state.dateEnd) return false;
+        if (state.turno && t.turno !== state.turno) return false;
+        if (state.tipoViagem && t.tipoViagem !== state.tipoViagem) return false;
+        if (state.tipoVeiculo && t.tipoVeiculo !== state.tipoVeiculo) return false;
+        if (state.rota && t.rota !== state.rota) return false;
+        if (state.veiculo && t.veiculo !== state.veiculo) return false;
+        return true;
+      });
+    }
+
+    function getFilteredEvents() {
+      return ALL_EVENTS.filter(ev => {
+        if (state.dateStart && ev.date < state.dateStart) return false;
+        if (state.dateEnd && ev.date > state.dateEnd) return false;
+        return true;
+      });
+    }
+
+    function renderActiveFilterChips() {
+      const container = document.getElementById('activeFilterSummary');
+      if (!ALL_TRIPS.length) {
+        container.innerHTML = '<span class="text-warm-500">Conecte sua planilha do Google Sheets para iniciar a análise.</span>';
+        return;
+      }
+      const activeParts = [
+        ['turno', 'Turno', 'filterTurno'],
+        ['tipoViagem', 'Sentido', 'filterTipoViagem'],
+        ['tipoVeiculo', 'Tipo Veículo', 'filterTipoVeiculo'],
+        ['rota', 'Rota', 'filterRota'],
+        ['veiculo', 'Veículo', 'filterVeiculo']
+      ].filter(([k]) => Boolean(state[k]));
+
+      if (!activeParts.length) {
+        container.innerHTML = '<span class="text-warm-500">Exibindo todas as rotas, turnos e veículos no período selecionado.</span>';
+        return;
+      }
+
+      container.innerHTML = '<span class="font-semibold text-warm-700 mr-1">Filtros ativos:</span>' +
+        activeParts.map(([k, label, elId]) =>
+          `<button type="button" data-clear-key="${k}" data-clear-el="${elId}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-50 text-brand-800 border border-brand-200 hover:bg-brand-100 text-xs font-medium transition-colors">
+            <span>${label}: <strong>${state[k]}</strong></span>
+            <span aria-hidden="true" class="font-bold leading-none">&times;</span>
+          </button>`
+        ).join('');
+    }
+
+    function updateKPIs(filtered, filteredEvents) {
+      let idaCount = 0, voltaCount = 0, pasIda = 0, pasVolta = 0, kmSum = 0;
+      let occSum = 0, occCount = 0, pontualCount = 0, quebradasBase = 0;
+
+      for (const t of filtered) {
+        if (t.tipoViagem === 'IDA') {
+          idaCount++;
+          if (t.pontualidade === 'PONTUAL') pontualCount++;
+        } else if (t.tipoViagem === 'VOLTA') {
+          voltaCount++;
+        }
+        pasIda += t.pasIda;
+        pasVolta += t.pasVolta;
+        if (t.km !== null && t.km > 0 && t.km <= state.kmMax) kmSum += t.km;
+        if (t.ocupacao !== null) { occSum += t.ocupacao; occCount++; }
+        if (t.quebra && t.quebra.toUpperCase() === 'SIM') quebradasBase++;
+      }
+
+      const occMean = occCount > 0 ? (occSum / occCount) * 100 : 0;
+      const pontPct = idaCount > 0 ? (pontualCount / idaCount) * 100 : 0;
+
+      document.getElementById('kpiViagens').textContent = fmtNum(filtered.length);
+      document.getElementById('kpiViagensSub').textContent = `IDA: ${fmtNum(idaCount)} | VOLTA: ${fmtNum(voltaCount)}`;
+      document.getElementById('kpiPassageiros').textContent = fmtNum(pasIda + pasVolta);
+      document.getElementById('kpiPassageirosSub').textContent = `IDA: ${fmtNum(pasIda)} | VOLTA: ${fmtNum(pasVolta)}`;
+      document.getElementById('kpiKm').textContent = fmtNum(kmSum, 0);
+      document.getElementById('kpiKmSub').textContent = `Faixa válida (≤ ${state.kmMax} km)`;
+      document.getElementById('kpiOcupacao').textContent = `${fmtNum(occMean, 1)}%`;
+
+      const occBar = document.getElementById('kpiOcupBar');
+      occBar.style.width = `${Math.min(100, occMean).toFixed(1)}%`;
+      occBar.className = `h-full rounded-full transition-all duration-300 ${occMean >= 70 ? 'bg-[#D02D26]' : occMean >= 40 ? 'bg-[#721915]' : 'bg-amber-600'}`;
+
+      document.getElementById('kpiPontualidade').textContent = `${fmtNum(pontPct, 1)}%`;
+      document.getElementById('kpiPontualidadeSub').textContent = `${fmtNum(pontualCount)} pontuais em ${fmtNum(idaCount)} IDAs`;
+
+      const evCount = filteredEvents.length || quebradasBase;
+      document.getElementById('kpiQuebras').textContent = fmtNum(evCount);
+      document.getElementById('kpiQuebrasSub').textContent = filteredEvents.length ? `Planilha4 · base: ${quebradasBase}` : 'Marcadas na base';
+
+      renderActiveFilterChips();
+    }
+
+    function destroyChart(id) {
+      if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    }
+
+    function renderMonthlyChart() {
+      const ptMonths = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const map = new Map();
+      for (const t of ALL_TRIPS) {
+        if (state.turno && t.turno !== state.turno) continue;
+        if (state.tipoViagem && t.tipoViagem !== state.tipoViagem) continue;
+        if (state.tipoVeiculo && t.tipoVeiculo !== state.tipoVeiculo) continue;
+        if (state.rota && t.rota !== state.rota) continue;
+        if (state.veiculo && t.veiculo !== state.veiculo) continue;
+        const m = t.date.slice(0, 7);
+        if (!map.has(m)) map.set(m, { trips: 0, pax: 0 });
+        const item = map.get(m);
+        item.trips++;
+        item.pax += t.passageiros;
+      }
+      const keys = Array.from(map.keys()).sort();
+      destroyChart('monthly');
+      charts.monthly = new Chart(document.getElementById('chartMonthly'), {
+        type: 'bar',
+        data: {
+          labels: keys.map(k => { const [y, mm] = k.split('-'); return `${ptMonths[Number(mm) - 1]}/${y.slice(2)}`; }),
+          datasets: [
+            { label: 'Viagens', data: keys.map(k => map.get(k).trips), backgroundColor: '#D9D9D9', borderRadius: 6, yAxisID: 'y' },
+            { type: 'line', label: 'Passageiros', data: keys.map(k => map.get(k).pax), borderColor: '#721915', backgroundColor: '#721915', borderWidth: 2.5, pointRadius: 4, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 12 } } } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, position: 'left', grid: { color: '#E7DEDC' } },
+            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+    }
+
+    function renderTurnoChart(filtered) {
+      const turnos = ['MANHÃ', 'NOITE'];
+      const occData = turnos.map(tr => {
+        const sub = filtered.filter(t => t.turno === tr && t.ocupacao !== null);
+        return sub.length ? +((sub.reduce((a, b) => a + b.ocupacao, 0) / sub.length) * 100).toFixed(1) : 0;
+      });
+      const delayData = turnos.map(tr => {
+        const idas = filtered.filter(t => t.turno === tr && t.tipoViagem === 'IDA');
+        const delays = idas.filter(t => t.pontualidade === 'ATRASADA').length;
+        return idas.length ? +((delays / idas.length) * 100).toFixed(1) : 0;
+      });
+
+      destroyChart('turno');
+      charts.turno = new Chart(document.getElementById('chartTurno'), {
+        type: 'bar',
+        data: {
+          labels: ['Manhã', 'Noite'],
+          datasets: [
+            { label: 'Ocupação Média (%)', data: occData, backgroundColor: '#721915', borderRadius: 6 },
+            { label: '% Atrasos (IDA)', data: delayData, backgroundColor: '#D02D26', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 12 } } } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, max: 100, grid: { color: '#E7DEDC' }, ticks: { callback: v => v + '%' } }
+          }
+        }
+      });
+    }
+
+    function aggregateRoutes(filtered) {
+      const map = new Map();
+      for (const t of filtered) {
+        if (!map.has(t.rota)) map.set(t.rota, { name: t.rota, trips: 0, pax: 0, occSum: 0, occN: 0, idas: 0, pont: 0, km: 0 });
+        const g = map.get(t.rota);
+        g.trips++;
+        g.pax += t.passageiros;
+        if (t.ocupacao !== null) { g.occSum += t.ocupacao; g.occN++; }
+        if (t.tipoViagem === 'IDA') { g.idas++; if (t.pontualidade === 'PONTUAL') g.pont++; }
+        if (t.km !== null && t.km > 0 && t.km <= state.kmMax) g.km += t.km;
+      }
+      return Array.from(map.values()).map(g => ({
+        ...g,
+        ocupMedia: g.occN > 0 ? (g.occSum / g.occN) * 100 : 0,
+        pontPct: g.idas > 0 ? (g.pont / g.idas) * 100 : 0
+      }));
+    }
+
+    function renderRoutesChart(filtered) {
+      const agg = aggregateRoutes(filtered).filter(r => r.trips > 0);
+      agg.sort((a, b) => state.routeSort === 'occ' ? b.ocupMedia - a.ocupMedia : b.pax - a.pax);
+      const top = agg.slice(0, 12);
+
+      destroyChart('routes');
+      charts.routes = new Chart(document.getElementById('chartRoutes'), {
+        type: 'bar',
+        data: {
+          labels: top.map(r => r.name),
+          datasets: [{
+            label: state.routeSort === 'occ' ? 'Ocupação Média (%)' : 'Passageiros',
+            data: top.map(r => state.routeSort === 'occ' ? +r.ocupMedia.toFixed(1) : r.pax),
+            backgroundColor: top.map(r => r.name === state.rota ? '#721915' : (state.routeSort === 'occ' && r.ocupMedia >= 70 ? '#D02D26' : '#E8918C')),
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          onHover: (e, els) => { if (e && e.native && e.native.target) e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+          onClick: (_, els) => {
+            if (els.length) {
+              const clicked = top[els[0].index].name;
+              state.rota = state.rota === clicked ? '' : clicked;
+              document.getElementById('filterRota').value = state.rota;
+              state.page = 1;
+              updateAll();
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                afterLabel: ctx => {
+                  const r = top[ctx.dataIndex];
+                  return `Viagens: ${fmtNum(r.trips)} · Passageiros: ${fmtNum(r.pax)} · Pontualidade: ${r.pontPct.toFixed(1)}%`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, max: state.routeSort === 'occ' ? 100 : undefined, grid: { color: '#E7DEDC' } },
+            y: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function renderFleetTypeChart(filtered) {
+      const types = ['ÔNIBUS', 'MICRO', 'VAN', 'CARRO', 'SEM CADASTRO'];
+      const kmVals = [];
+      const occVals = [];
+      types.forEach(tp => {
+        const sub = filtered.filter(t => t.tipoVeiculo === tp);
+        kmVals.push(sub.reduce((s, t) => s + (t.km !== null && t.km > 0 && t.km <= state.kmMax ? t.km : 0), 0));
+        const occSub = sub.filter(t => t.ocupacao !== null);
+        occVals.push(occSub.length ? +((occSub.reduce((s, t) => s + t.ocupacao, 0) / occSub.length) * 100).toFixed(1) : 0);
+      });
+
+      destroyChart('fleet');
+      charts.fleet = new Chart(document.getElementById('chartFleetType'), {
+        type: 'bar',
+        data: {
+          labels: ['Ônibus', 'Micro', 'Van', 'Carro', 'Sem cadastro'],
+          datasets: [
+            { label: 'KM Percorridos', data: kmVals, backgroundColor: '#D9D9D9', borderRadius: 6, yAxisID: 'y' },
+            { type: 'line', label: 'Ocupação Média (%)', data: occVals, borderColor: '#721915', backgroundColor: '#721915', borderWidth: 2.5, pointRadius: 4, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 12 } } } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, position: 'left', grid: { color: '#E7DEDC' } },
+            y1: { beginAtZero: true, max: 100, position: 'right', grid: { drawOnChartArea: false }, ticks: { callback: v => v + '%' } }
+          }
+        }
+      });
+    }
+
+    function renderPunctualityChart(filtered) {
+      const idas = filtered.filter(t => t.tipoViagem === 'IDA');
+      const cats = ['PONTUAL', 'ADIANTADA', 'ATRASADA', 'VERIFICAR TURNO'];
+      const counts = cats.map(c => idas.filter(t => t.pontualidade === c).length);
+      destroyChart('punct');
+      charts.punct = new Chart(document.getElementById('chartPunctuality'), {
+        type: 'bar',
+        data: {
+          labels: ['Pontual', 'Adiantada', 'Atrasada', 'Verificar Turno'],
+          datasets: [{
+            label: 'Viagens de IDA',
+            data: counts,
+            backgroundColor: ['#006100', '#8B8B8B', '#D02D26', '#E8918C'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, grid: { color: '#E7DEDC' } }
+          }
+        }
+      });
+    }
+
+    function renderDailyPaxChart(filtered) {
+      const byDay = new Map();
+      for (const t of filtered) {
+        byDay.set(t.date, (byDay.get(t.date) || 0) + t.passageiros);
+      }
+      const dates = Array.from(byDay.keys()).sort();
+      destroyChart('daily');
+      charts.daily = new Chart(document.getElementById('chartDailyPax'), {
+        type: 'bar',
+        data: {
+          labels: dates.map(d => d.slice(8) + '/' + d.slice(5, 7)),
+          datasets: [{
+            label: 'Passageiros',
+            data: dates.map(d => byDay.get(d)),
+            backgroundColor: 'rgba(114, 25, 21, 0.25)',
+            borderColor: '#721915',
+            borderWidth: 1,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 14 } },
+            y: { beginAtZero: true, grid: { color: '#E7DEDC' } }
+          }
+        }
+      });
+    }
+
+    function renderTable(filtered, filteredEvents) {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+      const q = state.search.trim().toLowerCase();
+
+      if (state.activeTab === 'routes') {
+        let rows = aggregateRoutes(filtered);
+        if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q));
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+        const sk = ['name', 'trips', 'pax', 'km', 'ocupMedia', 'idas', 'pontPct'].includes(state.sortKey) ? state.sortKey : 'ocupMedia';
+        rows.sort((a, b) => typeof a[sk] === 'number' ? (a[sk] - b[sk]) * dir : String(a[sk]).localeCompare(String(b[sk]), 'pt-BR') * dir);
+
+        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        const start = (state.page - 1) * state.pageSize;
+        const slice = rows.slice(start, start + state.pageSize);
+
+        const cols = [['name', 'Rota', false], ['trips', 'Viagens', true], ['pax', 'Passageiros', true], ['km', 'KM', true], ['ocupMedia', 'Ocup. Média', true], ['idas', 'Viagens IDA', true], ['pontPct', 'Pontualidade', true]];
+        thead.innerHTML = `<tr>${cols.map(([k, l, num]) => `<th class="px-4 py-3 whitespace-nowrap ${num ? 'text-right' : 'text-left'} cursor-pointer hover:text-brand-800 transition-colors" data-sort="${k}" tabindex="0">${l}${sk === k ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>`;
+        tbody.innerHTML = slice.length ? slice.map(r => `
+          <tr class="hover:bg-brand-50 transition-colors">
+            <td class="px-4 py-2.5 font-medium text-warm-900 whitespace-nowrap">${r.name}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${fmtNum(r.trips)}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${fmtNum(r.pax)}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${fmtNum(r.km, 0)}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right font-semibold ${r.ocupMedia >= 70 ? 'text-brand-500' : ''}">${fmtNum(r.ocupMedia, 1)}%</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${fmtNum(r.idas)}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${r.idas ? fmtNum(r.pontPct, 1) + '%' : '—'}</td>
+          </tr>`).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-warm-500">Nenhuma rota encontrada.</td></tr>`;
+
+        document.getElementById('tablePaginationInfo').textContent = `Mostrando ${rows.length ? start + 1 : 0}–${Math.min(start + state.pageSize, rows.length)} de ${fmtNum(rows.length)} rotas`;
+        document.getElementById('pageIndicator').textContent = `${state.page} / ${totalPages}`;
+        document.getElementById('btnPrevPage').disabled = state.page <= 1;
+        document.getElementById('btnNextPage').disabled = state.page >= totalPages;
+      } else if (state.activeTab === 'vehicles') {
+        const map = new Map();
+        for (const t of filtered) {
+          if (!map.has(t.veiculo)) map.set(t.veiculo, { name: t.veiculo, tipo: t.tipoVeiculo, trips: 0, pax: 0, km: 0, occSum: 0, occN: 0 });
+          const g = map.get(t.veiculo);
+          g.trips++;
+          g.pax += t.passageiros;
+          if (t.km !== null && t.km > 0 && t.km <= state.kmMax) g.km += t.km;
+          if (t.ocupacao !== null) { g.occSum += t.ocupacao; g.occN++; }
+        }
+        let rows = Array.from(map.values()).map(g => ({ ...g, ocupMedia: g.occN > 0 ? (g.occSum / g.occN) * 100 : 0 }));
+        if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q) || r.tipo.toLowerCase().includes(q));
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+        const sk = ['name', 'tipo', 'trips', 'pax', 'km', 'ocupMedia'].includes(state.sortKey) ? state.sortKey : 'km';
+        rows.sort((a, b) => typeof a[sk] === 'number' ? (a[sk] - b[sk]) * dir : String(a[sk]).localeCompare(String(b[sk]), 'pt-BR') * dir);
+
+        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        const start = (state.page - 1) * state.pageSize;
+        const slice = rows.slice(start, start + state.pageSize);
+
+        const cols = [['name', 'Veículo', false], ['tipo', 'Tipo', false], ['trips', 'Viagens', true], ['pax', 'Passageiros', true], ['km', 'KM Rodado', true], ['ocupMedia', 'Ocup. Média', true]];
+        thead.innerHTML = `<tr>${cols.map(([k, l, num]) => `<th class="px-4 py-3 whitespace-nowrap ${num ? 'text-right' : 'text-left'} cursor-pointer hover:text-brand-800 transition-colors" data-sort="${k}" tabindex="0">${l}${sk === k ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>`;
+        tbody.innerHTML = slice.length ? slice.map(r => `
+          <tr class="hover:bg-brand-50 transition-colors">
+            <td class="px-4 py-2.5 font-medium text-warm-900 whitespace-nowrap">${r.name}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">${r.tipo}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${fmtNum(r.trips)}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${fmtNum(r.pax)}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right font-semibold">${fmtNum(r.km, 0)}</td>
+            <td class="px-4 py-2.5 tabular-nums text-right">${fmtNum(r.ocupMedia, 1)}%</td>
+          </tr>`).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-warm-500">Nenhum veículo encontrado.</td></tr>`;
+
+        document.getElementById('tablePaginationInfo').textContent = `Mostrando ${rows.length ? start + 1 : 0}–${Math.min(start + state.pageSize, rows.length)} de ${fmtNum(rows.length)} veículos`;
+        document.getElementById('pageIndicator').textContent = `${state.page} / ${totalPages}`;
+        document.getElementById('btnPrevPage').disabled = state.page <= 1;
+        document.getElementById('btnNextPage').disabled = state.page >= totalPages;
+      } else if (state.activeTab === 'events') {
+        let rows = filteredEvents;
+        if (q) rows = rows.filter(e => e.linha.toLowerCase().includes(q) || e.carro.toLowerCase().includes(q) || e.motivo.toLowerCase().includes(q));
+        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        const start = (state.page - 1) * state.pageSize;
+        const slice = rows.slice(start, start + state.pageSize);
+
+        thead.innerHTML = `<tr><th class="px-4 py-3 whitespace-nowrap">Data</th><th class="px-4 py-3 whitespace-nowrap">Carro</th><th class="px-4 py-3 whitespace-nowrap">Linha</th><th class="px-4 py-3 whitespace-nowrap">Motivo</th><th class="px-4 py-3 whitespace-nowrap">Socorro</th></tr>`;
+        tbody.innerHTML = slice.length ? slice.map(e => `
+          <tr class="hover:bg-brand-50 transition-colors">
+            <td class="px-4 py-2.5 whitespace-nowrap tabular-nums">${fmtDateBR(e.date)}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap font-medium">${e.carro}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">${e.linha}</td>
+            <td class="px-4 py-2.5">${e.motivo}</td>
+            <td class="px-4 py-2.5 text-warm-700">${e.socorro}</td>
+          </tr>`).join('') : `<tr><td colspan="5" class="px-4 py-8 text-center text-warm-500">Nenhum evento registrado no período.</td></tr>`;
+
+        document.getElementById('tablePaginationInfo').textContent = `Mostrando ${rows.length ? start + 1 : 0}–${Math.min(start + state.pageSize, rows.length)} de ${fmtNum(rows.length)} eventos`;
+        document.getElementById('pageIndicator').textContent = `${state.page} / ${totalPages}`;
+        document.getElementById('btnPrevPage').disabled = state.page <= 1;
+        document.getElementById('btnNextPage').disabled = state.page >= totalPages;
+      } else {
+        let rows = filtered;
+        if (state.onlyDelayed) rows = rows.filter(t => t.pontualidade === 'ATRASADA');
+        if (q) rows = rows.filter(t => t.rota.toLowerCase().includes(q) || t.motorista.toLowerCase().includes(q) || t.veiculo.toLowerCase().includes(q) || fmtDateBR(t.date).includes(q));
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+        const sk = ['date', 'rota', 'tipoViagem', 'turno', 'veiculo', 'passageiros', 'km', 'ocupacao', 'pontualidade'].includes(state.sortKey) ? state.sortKey : 'date';
+        rows = [...rows].sort((a, b) => typeof a[sk] === 'number' && typeof b[sk] === 'number' ? (a[sk] - b[sk]) * dir : String(a[sk] || '').localeCompare(String(b[sk] || ''), 'pt-BR') * dir);
+
+        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        const start = (state.page - 1) * state.pageSize;
+        const slice = rows.slice(start, start + state.pageSize);
+
+        const cols = [['date', 'Data', false], ['rota', 'Rota', false], ['tipoViagem', 'Sentido', false], ['turno', 'Turno', false], ['veiculo', 'Veículo', false], ['passageiros', 'Passageiros', true], ['km', 'KM', true], ['ocupacao', 'Ocupação', true], ['pontualidade', 'Pontualidade', false]];
+        thead.innerHTML = `<tr>${cols.map(([k, l, num]) => `<th class="px-4 py-3 whitespace-nowrap ${num ? 'text-right' : 'text-left'} cursor-pointer hover:text-brand-800 transition-colors" data-sort="${k}" tabindex="0">${l}${sk === k ? (state.sortDir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr>`;
+        tbody.innerHTML = slice.length ? slice.map(t => {
+          const badge = t.pontualidade === 'ATRASADA'
+            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FFC7CE] text-[#9C0006]">Atrasada</span>`
+            : t.pontualidade === 'PONTUAL'
+              ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#C6EFCE] text-[#006100]">Pontual</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-warm-100 text-warm-700">${t.pontualidade}</span>`;
+          return `<tr class="hover:bg-brand-50 transition-colors">
+            <td class="px-4 py-2.5 whitespace-nowrap tabular-nums">${fmtDateBR(t.date)}</td>
+            <td class="px-4 py-2.5 font-medium text-warm-900 whitespace-nowrap">${t.rota}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">${t.tipoViagem}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">${t.turno}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap tabular-nums">${t.veiculo}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap tabular-nums text-right">${fmtNum(t.passageiros)}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap tabular-nums text-right">${t.km !== null ? fmtNum(t.km, 0) : '—'}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap tabular-nums text-right">${t.ocupacao !== null ? fmtNum(t.ocupacao * 100, 1) + '%' : '—'}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">${badge}</td>
+          </tr>`;
+        }).join('') : `<tr><td colspan="9" class="px-4 py-8 text-center text-warm-500">Nenhuma viagem encontrada.</td></tr>`;
+
+        document.getElementById('tablePaginationInfo').textContent = `Mostrando ${rows.length ? start + 1 : 0}–${Math.min(start + state.pageSize, rows.length)} de ${fmtNum(rows.length)} viagens`;
+        document.getElementById('pageIndicator').textContent = `${state.page} / ${totalPages}`;
+        document.getElementById('btnPrevPage').disabled = state.page <= 1;
+        document.getElementById('btnNextPage').disabled = state.page >= totalPages;
+      }
+    }
+
+    function updateAll() {
+      const filtered = getFilteredTrips();
+      const filteredEvents = getFilteredEvents();
+      updateKPIs(filtered, filteredEvents);
+      renderMonthlyChart();
+      renderTurnoChart(filtered);
+      renderRoutesChart(filtered);
+      renderFleetTypeChart(filtered);
+      renderPunctualityChart(filtered);
+      renderDailyPaxChart(filtered);
+      renderTable(filtered, filteredEvents);
+    }
+
+    function bindEvents() {
+      document.getElementById('monthPills').addEventListener('click', e => {
+        const btn = e.target.closest('.period-pill');
+        if (!btn) return;
+        document.querySelectorAll('.period-pill').forEach(b => {
+          b.className = 'period-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-warm-100 text-warm-700 hover:bg-brand-50 hover:text-brand-800 transition-colors';
+        });
+        btn.className = 'period-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-800 text-white transition-colors';
+        const range = btn.dataset.range;
+        if (range === 'all') {
+          state.dateStart = document.getElementById('dateStart').min || '';
+          state.dateEnd = document.getElementById('dateEnd').max || '';
+        } else {
+          const [y, m] = range.split('-').map(Number);
+          const lastDay = new Date(y, m, 0).getDate();
+          state.dateStart = `${range}-01`;
+          state.dateEnd = `${range}-${String(lastDay).padStart(2, '0')}`;
+        }
+        document.getElementById('dateStart').value = state.dateStart;
+        document.getElementById('dateEnd').value = state.dateEnd;
+        state.page = 1;
+        updateAll();
+      });
+
+      document.getElementById('kmMaxInput').addEventListener('change', e => {
+        state.kmMax = Math.max(10, Math.min(2000, Number(e.target.value) || 300));
+        e.target.value = state.kmMax;
+        updateAll();
+      });
+
+      ['dateStart', 'dateEnd'].forEach(id => {
+        document.getElementById(id).addEventListener('change', e => {
+          state[id] = e.target.value;
+          state.page = 1;
+          updateAll();
+        });
+      });
+
+      [['filterTurno', 'turno'], ['filterTipoViagem', 'tipoViagem'], ['filterTipoVeiculo', 'tipoVeiculo'], ['filterRota', 'rota'], ['filterVeiculo', 'veiculo']].forEach(([elId, key]) => {
+        document.getElementById(elId).addEventListener('change', e => {
+          state[key] = e.target.value;
+          state.page = 1;
+          updateAll();
+        });
+      });
+
+      document.getElementById('activeFilterSummary').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-clear-key]');
+        if (!btn) return;
+        state[btn.dataset.clearKey] = '';
+        const el = document.getElementById(btn.dataset.clearEl);
+        if (el) el.value = '';
+        state.page = 1;
+        updateAll();
+      });
+
+      document.getElementById('btnResetFilters').addEventListener('click', () => {
+        state.dateStart = document.getElementById('dateStart').min || '';
+        state.dateEnd = document.getElementById('dateEnd').max || '';
+        state.kmMax = 300;
+        state.turno = '';
+        state.tipoViagem = '';
+        state.tipoVeiculo = '';
+        state.rota = '';
+        state.veiculo = '';
+        state.search = '';
+        state.onlyDelayed = false;
+        state.page = 1;
+        document.getElementById('dateStart').value = state.dateStart;
+        document.getElementById('dateEnd').value = state.dateEnd;
+        document.getElementById('kmMaxInput').value = 300;
+        ['filterTurno', 'filterTipoViagem', 'filterTipoVeiculo', 'filterRota', 'filterVeiculo'].forEach(id => { document.getElementById(id).value = ''; });
+        document.getElementById('tableSearch').value = '';
+        document.getElementById('onlyDelayedCheck').checked = false;
+        document.querySelectorAll('.period-pill').forEach((b, i) => {
+          b.className = i === 0
+            ? 'period-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-800 text-white transition-colors'
+            : 'period-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-warm-100 text-warm-700 hover:bg-brand-50 hover:text-brand-800 transition-colors';
+        });
+        updateAll();
+      });
+
+      document.getElementById('routeSortTop').addEventListener('click', () => {
+        state.routeSort = 'occ';
+        document.getElementById('routeSortTop').className = 'px-2.5 py-1 rounded-md font-semibold bg-brand-800 text-white shadow-sm transition-colors';
+        document.getElementById('routeSortPax').className = 'px-2.5 py-1 rounded-md font-medium text-warm-700 hover:text-brand-800 transition-colors';
+        renderRoutesChart(getFilteredTrips());
+      });
+      document.getElementById('routeSortPax').addEventListener('click', () => {
+        state.routeSort = 'pax';
+        document.getElementById('routeSortPax').className = 'px-2.5 py-1 rounded-md font-semibold bg-brand-800 text-white shadow-sm transition-colors';
+        document.getElementById('routeSortTop').className = 'px-2.5 py-1 rounded-md font-medium text-warm-700 hover:text-brand-800 transition-colors';
+        renderRoutesChart(getFilteredTrips());
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-warm-700 hover:text-brand-800 transition-colors';
+          });
+          btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-800 text-white shadow-sm transition-colors';
+          state.activeTab = btn.dataset.tab;
+          state.page = 1;
+          state.sortKey = state.activeTab === 'routes' ? 'ocupMedia' : state.activeTab === 'vehicles' ? 'km' : 'date';
+          state.sortDir = 'desc';
+          renderTable(getFilteredTrips(), getFilteredEvents());
+        });
+      });
+
+      document.getElementById('tableSearch').addEventListener('input', e => {
+        state.search = e.target.value;
+        state.page = 1;
+        renderTable(getFilteredTrips(), getFilteredEvents());
+      });
+
+      document.getElementById('onlyDelayedCheck').addEventListener('change', e => {
+        state.onlyDelayed = e.target.checked;
+        state.page = 1;
+        renderTable(getFilteredTrips(), getFilteredEvents());
+      });
+
+      const handleSort = th => {
+        if (!th) return;
+        const k = th.dataset.sort;
+        state.sortDir = state.sortKey === k ? (state.sortDir === 'asc' ? 'desc' : 'asc') : 'desc';
+        state.sortKey = k;
+        renderTable(getFilteredTrips(), getFilteredEvents());
+      };
+      document.getElementById('tableHead').addEventListener('click', e => handleSort(e.target.closest('th[data-sort]')));
+      document.getElementById('tableHead').addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          const th = e.target.closest('th[data-sort]');
+          if (th) { e.preventDefault(); handleSort(th); }
+        }
+      });
+
+      document.getElementById('btnPrevPage').addEventListener('click', () => {
+        if (state.page > 1) { state.page--; renderTable(getFilteredTrips(), getFilteredEvents()); }
+      });
+      document.getElementById('btnNextPage').addEventListener('click', () => {
+        state.page++;
+        renderTable(getFilteredTrips(), getFilteredEvents());
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        const filtered = getFilteredTrips();
+        if (!filtered.length) return;
+        const header = ['Data', 'Rota', 'Sentido', 'Turno', 'Veículo', 'Tipo Veículo', 'Passageiros', 'KM', 'Ocupação (%)', 'Pontualidade'];
+        const lines = [header.join(';')];
+        for (const t of filtered) {
+          lines.push([
+            fmtDateBR(t.date),
+            `"${t.rota.replace(/"/g, '""')}"`,
+            t.tipoViagem,
+            t.turno,
+            t.veiculo,
+            t.tipoVeiculo,
+            t.passageiros,
+            t.km !== null ? t.km : '',
+            t.ocupacao !== null ? (t.ocupacao * 100).toFixed(1).replace('.', ',') : '',
+            t.pontualidade
+          ].join(';'));
+        }
+        const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `operacao_fretamento_${state.dateStart || 'inicio'}_a_${state.dateEnd || 'fim'}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    function bindSheetsModal() {
+      const modal = document.getElementById('sheetsModal');
+      const input = document.getElementById('sheetsUrlInput');
+      const errBox = document.getElementById('sheetsErrorBox');
+      const btnLoad = document.getElementById('btnLoadSheets');
+
+      const openModal = () => {
+        errBox.classList.add('hidden');
+        try { input.value = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_SHEETS_URL; } catch (_) { input.value = DEFAULT_SHEETS_URL; }
+        modal.classList.remove('hidden');
+      };
+      const closeModal = () => modal.classList.add('hidden');
+
+      document.getElementById('btnOpenSheetsModal').addEventListener('click', openModal);
+      document.getElementById('btnBannerConnect').addEventListener('click', openModal);
+      document.getElementById('btnCloseSheetsModal').addEventListener('click', closeModal);
+      document.getElementById('btnCancelSheets').addEventListener('click', closeModal);
+
+      btnLoad.addEventListener('click', async () => {
+        errBox.classList.add('hidden');
+        btnLoad.disabled = true;
+        btnLoad.textContent = 'Carregando...';
+        try {
+          await loadFromGoogleSheets(input.value);
+          closeModal();
+        } catch (err) {
+          errBox.textContent = err.message || 'Não foi possível carregar os dados do Google Sheets.';
+          errBox.classList.remove('hidden');
+        } finally {
+          btnLoad.disabled = false;
+          btnLoad.innerHTML = '<i data-lucide="cloud-download" class="w-3.5 h-3.5"></i> Carregar dados';
+          if (window.lucide) lucide.createIcons();
+        }
+      });
+
+      document.getElementById('localCsvInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const trips = parseTripsMatrix(parseCSVText(ev.target.result));
+            applyDataset(trips, [], `CSV local (${fmtNum(trips.length)})`);
+            closeModal();
+          } catch (err) {
+            errBox.textContent = err.message || 'Erro ao ler o arquivo CSV.';
+            errBox.classList.remove('hidden');
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      document.getElementById('btnRefreshSheets').addEventListener('click', async () => {
+        let savedUrl = DEFAULT_SHEETS_URL;
+        try { savedUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_SHEETS_URL; } catch (_) {}
+        if (!savedUrl) return openModal();
+        try {
+          await loadFromGoogleSheets(savedUrl);
+        } catch (err) {
+          openModal();
+          errBox.textContent = err.message || 'Erro ao atualizar do Google Sheets.';
+          errBox.classList.remove('hidden');
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (window.lucide) lucide.createIcons();
+      bindEvents();
+      bindSheetsModal();
+      updateAll();
+
+      let initialUrl = DEFAULT_SHEETS_URL;
+      try { initialUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_SHEETS_URL; } catch (_) {}
+      if (initialUrl) {
+        try {
+          await loadFromGoogleSheets(initialUrl);
+        } catch (err) {
+          console.warn('Aguardando conexão manual com Google Sheets:', err);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
