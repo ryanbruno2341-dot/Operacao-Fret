@@ -435,7 +435,7 @@
     }
 
     // Cole aqui o link da sua planilha nativa no Google Sheets para abrir conectado automaticamente
-    const DEFAULT_SHEETS_URL = '';
+    const DEFAULT_SHEETS_URL = 'https://docs.google.com/spreadsheets/d/1UxwZo9V9mRsAtlSCyQfTjxAj5Cp4e74Fgy68JMkfdK8/edit?usp=drivesdk';
     const STORAGE_KEY_URL = 'operacao_fretamento_sheets_url_v1';
 
     let ALL_TRIPS = [];
@@ -519,9 +519,14 @@
       if (!s || s === '#NAME?' || s === '-' || s === '—' || s.toUpperCase() === 'X') return null;
       const isPct = s.endsWith('%');
       const cleaned = s.replace('%', '').trim();
-      const norm = cleaned.includes(',') && !cleaned.includes('.')
-        ? cleaned.replace(',', '.')
-        : cleaned.replace(/\.(?=\d{3})/g, '').replace(',', '.');
+      let norm = cleaned;
+      if (cleaned.includes(',') && cleaned.includes('.')) {
+        norm = cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')
+          ? cleaned.replace(/\./g, '').replace(',', '.')
+          : cleaned.replace(/,/g, '');
+      } else if (cleaned.includes(',')) {
+        norm = cleaned.replace(',', '.');
+      }
       const n = Number(norm);
       if (!Number.isFinite(n)) return null;
       return isPct ? n / 100 : n;
@@ -565,8 +570,10 @@
         const r = matrix[i];
         const date = parseSheetDate(r[iData]);
         if (!date) continue;
-        const pasIda = iPasIda >= 0 ? (parseNum(r[iPasIda]) || 0) : 0;
-        const pasVolta = iPasVolta >= 0 ? (parseNum(r[iPasVolta]) || 0) : 0;
+        const rawPasIda = iPasIda >= 0 ? parseNum(r[iPasIda]) : null;
+        const rawPasVolta = iPasVolta >= 0 ? parseNum(r[iPasVolta]) : null;
+        const pasIda = rawPasIda !== null && rawPasIda >= 0 && rawPasIda <= 200 ? Math.floor(rawPasIda) : 0;
+        const pasVolta = rawPasVolta !== null && rawPasVolta >= 0 && rawPasVolta <= 200 ? Math.floor(rawPasVolta) : 0;
         const ocupRaw = iOcup >= 0 ? parseNum(r[iOcup]) : null;
         const ocup = ocupRaw !== null && ocupRaw >= 0 && ocupRaw <= 2 ? ocupRaw : null;
 
@@ -691,14 +698,26 @@
       const sheetId = extractSpreadsheetId(rawUrl);
       if (!sheetId) throw new Error('Link inválido. Cole a URL completa da planilha do Google Sheets.');
 
-      const mainUrl = buildGvizUrl(sheetId, 'OPERAÇÃO FRETAMENTO');
-      const res = await fetch(mainUrl, { cache: 'no-store' });
+      let mainUrl = buildGvizUrl(sheetId, 'OPERAÇÃO FRETAMENTO');
+      let res = await fetch(mainUrl, { cache: 'no-store' });
+      if (!res.ok) {
+        mainUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
+        res = await fetch(mainUrl, { cache: 'no-store' });
+      }
       if (!res.ok) throw new Error(`Falha ao acessar a planilha (HTTP ${res.status}). Verifique se está publicada ou compartilhada como pública.`);
       const text = await res.text();
       if (text.trim().startsWith('<!DOCTYPE') || text.trim().startsWith('<html')) {
         throw new Error('O link retornou HTML em vez de CSV. Verifique se a planilha é nativa do Google Sheets e está compartilhada como "Qualquer pessoa com o link".');
       }
-      const trips = parseTripsMatrix(parseCSVText(text));
+      let trips = [];
+      try {
+        trips = parseTripsMatrix(parseCSVText(text));
+      } catch (_) {
+        const fallbackRes = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`, { cache: 'no-store' });
+        if (!fallbackRes.ok) throw new Error('Falha ao ler a aba principal da planilha.');
+        const fallbackText = await fallbackRes.text();
+        trips = parseTripsMatrix(parseCSVText(fallbackText));
+      }
       if (!trips.length) throw new Error('Nenhuma viagem válida encontrada na aba OPERAÇÃO FRETAMENTO.');
 
       let events = [];
